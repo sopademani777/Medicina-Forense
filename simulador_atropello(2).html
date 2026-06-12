@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Caso Forense: Atropello</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(30, 80, 130, 0.45), transparent 25%),
+        radial-gradient(circle at 80% 0%, rgba(38, 78, 96, 0.35), transparent 28%),
+        linear-gradient(135deg, #08090c 0%, #0e1118 48%, #070708 100%);
+      color: #f2f2f2;
+      padding: 24px;
+    }
+
+    .app { max-width: 1250px; margin: auto; }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+      margin-bottom: 20px;
+      padding: 20px 22px;
+      background: rgba(14, 17, 26, 0.88);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 24px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+    }
+
+    header h1 { font-size: clamp(22px, 3vw, 38px); letter-spacing: 0.5px; margin-bottom: 8px; }
+    header p { color: #cfcfd4; font-size: 15px; max-width: 780px; line-height: 1.5; }
+
+    .badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 10px 14px; border-radius: 999px;
+      background: rgba(30, 80, 140, 0.35); border: 1px solid rgba(255,255,255,0.1);
+      color: #fff; white-space: nowrap; font-weight: bold;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr 0.9fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: rgba(22, 23, 29, 0.92);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+    }
+
+    .card h2 { font-size: 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .card h3 { margin-top: 18px; margin-bottom: 10px; color: #f5f5f5; font-size: 15px; }
+
+    p, li { line-height: 1.6; color: #d7d7dc; }
+
+    .case-text {
+      padding: 14px; border-radius: 16px;
+      background: rgba(255,255,255,0.045);
+      border-left: 4px solid #2a6aad;
+    }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .tag {
+      display: inline-block; padding: 7px 10px; border-radius: 20px;
+      background: rgba(255,255,255,0.08); color: #dedee3; font-size: 13px;
+    }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px; }
+    .stat {
+      background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 12px; text-align: center;
+    }
+    .stat strong { display: block; font-size: 24px; color: #fff; }
+    .stat span { font-size: 12px; color: #bfc0c7; }
+
+    .errors-stat { border-color: rgba(220, 80, 60, 0.35) !important; }
+    .errors-stat strong { color: #f57464; }
+
+    .progress-wrap {
+      margin: 14px 0 8px; background: #1a1d26; height: 14px;
+      border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08);
+    }
+    .progress {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #1a5a9e, #4da3f5);
+      transition: width 0.35s ease;
+    }
+
+    .body-panel { min-height: 550px; display: flex; flex-direction: column; }
+    .body-area {
+      position: relative; flex: 1; min-height: 430px;
+      display: grid; place-items: center; overflow: hidden;
+      border-radius: 20px;
+      background:
+        linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px),
+        rgba(0,0,0,0.22);
+      background-size: 28px 28px;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .body-svg { width: 270px; max-width: 75%; filter: drop-shadow(0 18px 35px rgba(0,0,0,0.55)); }
+
+    .body-part {
+      fill: rgba(232, 235, 241, 0.78); stroke: rgba(255,255,255,0.7); stroke-width: 2;
+      cursor: pointer; transition: 0.2s ease;
+    }
+    .body-part:hover { fill: rgba(77, 163, 245, 0.82); transform: translateY(-1px); }
+    .body-part.checked { fill: rgba(74, 154, 105, 0.88); }
+
+    .injury { fill: rgba(213, 80, 50, 0.95); stroke: rgba(255,255,255,0.85); stroke-width: 2; pointer-events: none; }
+    .injury-blue { fill: rgba(60, 100, 200, 0.88); stroke: rgba(255,255,255,0.7); stroke-width: 1.5; pointer-events: none; }
+
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: #c8c9cf; }
+    .legend span::before {
+      content: ""; display: inline-block; width: 10px; height: 10px;
+      border-radius: 50%; margin-right: 6px; background: #e8ebf1;
+    }
+    .legend .danger::before { background: #d55032; }
+    .legend .secondary::before { background: #3c64c8; }
+    .legend .done::before { background: #4a9a69; }
+
+    .button-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+
+    .image-gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+
+    .photo-card {
+      min-height: 130px; border-radius: 18px; padding: 14px;
+      background:
+        linear-gradient(145deg, rgba(255,255,255,0.11), rgba(255,255,255,0.035)),
+        radial-gradient(circle at top right, rgba(30, 80, 150, 0.32), transparent 45%);
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex; flex-direction: column; justify-content: center;
+      gap: 4px; box-shadow: inset 0 0 30px rgba(0,0,0,0.18);
+      overflow: hidden; position: relative;
+    }
+    .photo-icon { font-size: 32px; margin-bottom: 4px; }
+    .photo-card strong { color: #fff; font-size: 14px; }
+    .photo-card span { display: block; color: #d5d6dc; font-size: 12px; margin-top: 3px; }
+
+    button {
+      border: none; border-radius: 14px; padding: 13px 14px;
+      background: rgba(255,255,255,0.09); color: #ffffff;
+      cursor: pointer; font-size: 15px; transition: 0.2s ease;
+      text-align: left; border: 1px solid rgba(255,255,255,0.08);
+    }
+    button:hover { background: rgba(255,255,255,0.15); transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+    .primary { background: rgba(24, 72, 132, 0.8); }
+    .primary:hover { background: rgba(35, 98, 170, 0.95); }
+
+    .success { background: rgba(31, 111, 67, 0.78); }
+    .success:hover { background: rgba(43, 143, 88, 0.95); }
+
+    .warning { background: rgba(115, 91, 33, 0.78); }
+    .warning:hover { background: rgba(143, 112, 40, 0.95); }
+
+    .danger-btn { background: rgba(102, 34, 42, 0.8); }
+
+    .wrong-btn { background: rgba(130, 40, 28, 0.55) !important; border-color: rgba(200, 80, 60, 0.4) !important; }
+    .wrong-btn:hover { background: rgba(160, 50, 35, 0.7) !important; }
+
+    .visual-banner {
+      margin-bottom: 12px; border-radius: 18px; padding: 15px;
+      background:
+        linear-gradient(120deg, rgba(20, 60, 100, 0.28), rgba(30, 80, 140, 0.22)),
+        rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.09);
+    }
+    .visual-banner strong { display: block; margin-bottom: 4px; color: #fff; }
+    .visual-banner p { font-size: 13px; color: #cfd0d6; }
+
+    .screen {
+      min-height: 200px; background: rgba(0,0,0,0.32);
+      border-radius: 18px; padding: 18px; margin-top: 10px;
+      border-left: 5px solid #2a6aad; border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .screen strong { color: #ffffff; }
+
+    .log { max-height: 185px; overflow: auto; margin-top: 10px; padding-right: 5px; }
+    .log-item {
+      padding: 10px; margin-bottom: 8px; border-radius: 12px;
+      background: rgba(255,255,255,0.055); font-size: 13px; color: #d5d5dc;
+    }
+    .log-item.error { background: rgba(200, 60, 40, 0.13); border-left: 3px solid #c83c28; }
+    .log-item.correct { background: rgba(40, 140, 80, 0.13); border-left: 3px solid #28a050; }
+
+    .result-box {
+      margin-top: 14px; padding: 15px; border-radius: 16px;
+      background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08);
+    }
+    .result-box.correct-box { border-color: rgba(60, 160, 80, 0.5); background: rgba(20, 80, 40, 0.2); }
+    .result-box.wrong-box { border-color: rgba(200, 70, 50, 0.5); background: rgba(80, 20, 15, 0.2); }
+
+    .hidden { display: none; }
+
+    .sound-row { display: flex; gap: 10px; margin-top: 10px; }
+    .sound-row button { text-align: center; }
+
+    .penalties-note {
+      margin-top: 12px; padding: 10px 12px; border-radius: 14px;
+      background: rgba(200, 70, 50, 0.1); border: 1px solid rgba(200, 70, 50, 0.25);
+      color: #f0a090; font-size: 13px; line-height: 1.5;
+    }
+    .penalties-note strong { color: #f5b8a8; }
+
+    .footer-note { margin-top: 18px; font-size: 13px; color: #aaa; text-align: center; }
+
+    @media (max-width: 1050px) {
+      .dashboard { grid-template-columns: 1fr; }
+      header { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 650px) {
+      body { padding: 14px; }
+      .button-grid, .image-gallery, .stats { grid-template-columns: 1fr; }
+      .body-area { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>🚗 Simulador Forense: Caso de Atropello</h1>
+      <p>Demo educativa con inspección corporal, instrumentos forenses, sistema de puntaje y penalización por errores. Identifica los hallazgos típicos de trauma por vehículo y emite una conclusión médico-legal.</p>
+    </div>
+    <div class="badge">🎓 Modo académico</div>
+  </header>
+
+  <div class="dashboard">
+
+    <!-- COLUMNA IZQUIERDA -->
+    <section class="card">
+      <h2>📁 Caso 07: Víctima de tránsito</h2>
+      <div class="case-text">
+        <p>
+          Se recibe el cuerpo de una persona femenina de 32 años. Fue hallada en la vía pública adyacente a marcas de frenado. Testigos refieren que fue impactada por un vehículo a velocidad moderada. Se observan lesiones múltiples en distintos segmentos corporales. La causa de muerte es objeto de investigación.
+        </p>
+      </div>
+
+      <div class="tag-row">
+        <span class="tag">Sexo: femenino</span>
+        <span class="tag">Edad: 32 años</span>
+        <span class="tag">Lugar: vía pública</span>
+        <span class="tag">Antecedente: impacto vehicular</span>
+        <span class="tag">Zona crítica: miembros inferiores / tórax</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <strong id="score">0</strong>
+          <span>Puntaje</span>
+        </div>
+        <div class="stat">
+          <strong id="reviewCount">0/7</strong>
+          <span>Revisiones</span>
+        </div>
+        <div class="stat errors-stat">
+          <strong id="errorCount">0</strong>
+          <span>Errores (−10 c/u)</span>
+        </div>
+      </div>
+
+      <h3>Progreso de la inspección</h3>
+      <div class="progress-wrap">
+        <div class="progress" id="progress"></div>
+      </div>
+      <p id="progressText">Inicia la inspección corporal para identificar los hallazgos del caso.</p>
+
+      <div class="penalties-note">
+        <strong>⚠️ Sistema de penalización:</strong> cada respuesta incorrecta en la conclusión resta <strong>10 puntos</strong> del puntaje total. Revisa bien los hallazgos antes de diagnosticar.
+      </div>
+
+      <h3>Controles de sonido</h3>
+      <div class="sound-row">
+        <button onclick="toggleAmbient()" id="ambientBtn">🔊 Activar ambiente</button>
+        <button onclick="playClickSound()">🔔 Probar sonido</button>
+      </div>
+
+      <h3>Galería referencial</h3>
+      <div class="image-gallery">
+        <div class="photo-card">
+          <div class="photo-icon">🚦</div>
+          <strong>Escena vial</strong>
+          <span>Lugar del hecho</span>
+        </div>
+        <div class="photo-card">
+          <div class="photo-icon">📐</div>
+          <strong>Biomecánica</strong>
+          <span>Patrón de impacto</span>
+        </div>
+        <div class="photo-card">
+          <div class="photo-icon">🩻</div>
+          <strong>Radiografía</strong>
+          <span>Fracturas óseas</span>
+        </div>
+        <div class="photo-card">
+          <div class="photo-icon">🔬</div>
+          <strong>Toxicología</strong>
+          <span>Análisis complementario</span>
+        </div>
+      </div>
+
+      <h3>Instrumentos forenses</h3>
+      <div class="button-grid">
+        <button onclick="instrumento('camara')">📷 Cámara fotográfica</button>
+        <button onclick="instrumento('cinta')">📏 Cinta métrica</button>
+        <button onclick="instrumento('guantes')">🧤 Guantes y EPP</button>
+        <button onclick="instrumento('hisopo')">🧫 Hisopo para muestras</button>
+        <button onclick="instrumento('bolsa')">📦 Bolsa de evidencia</button>
+        <button onclick="instrumento('bisturi')">🔪 Bisturí forense</button>
+      </div>
+    </section>
+
+    <!-- COLUMNA CENTRAL: cuerpo -->
+    <section class="card body-panel">
+      <h2>🧍 Inspección corporal</h2>
+      <p>Haz clic sobre cada zona para registrar hallazgos. Las lesiones visibles en la silueta orientan el análisis.</p>
+
+      <div class="body-area">
+        <svg class="body-svg" viewBox="0 0 260 520" aria-label="Silueta corporal interactiva">
+          <!-- Cabeza -->
+          <ellipse id="head" class="body-part" cx="130" cy="56" rx="38" ry="44" onclick="revisar('cabeza')" />
+          <!-- Abrasión fronto-parietal -->
+          <ellipse class="injury-blue" cx="118" cy="42" rx="10" ry="7" />
+
+          <!-- Cuello -->
+          <rect id="neck" class="body-part" x="111" y="96" width="38" height="30" rx="12" onclick="revisar('cuello')" />
+
+          <!-- Tórax -->
+          <path id="torso" class="body-part" d="M78 130 C96 112,164 112,182 130 L198 275 C202 305,176 330,130 330 C84 330,58 305,62 275 Z" onclick="revisar('torax')" />
+          <!-- Equimosis torácica -->
+          <ellipse class="injury" cx="140" cy="185" rx="18" ry="11" />
+
+          <!-- Brazo izquierdo -->
+          <path id="leftArm" class="body-part" d="M72 140 C42 160,28 210,26 270 C25 292,48 294,53 273 C60 232,70 195,91 161 Z" onclick="revisar('brazoIzquierdo')" />
+          <!-- Herida brazo izq -->
+          <ellipse class="injury-blue" cx="46" cy="235" rx="8" ry="5" />
+
+          <!-- Brazo derecho -->
+          <path id="rightArm" class="body-part" d="M188 140 C218 160,232 210,234 270 C235 292,212 294,207 273 C200 232,190 195,169 161 Z" onclick="revisar('brazoDerecho')" />
+
+          <!-- Pierna izquierda -->
+          <path id="leftLeg" class="body-part" d="M105 326 C91 363,86 420,82 485 C81 505,110 507,114 488 C124 430,130 382,130 330 Z" onclick="revisar('piernaIzquierda')" />
+          <!-- Fractura pierna izq (lesión de parachoques) -->
+          <rect class="injury" x="88" y="375" width="22" height="10" rx="5" />
+
+          <!-- Pierna derecha -->
+          <path id="rightLeg" class="body-part" d="M155 326 C169 363,174 420,178 485 C179 505,150 507,146 488 C136 430,130 382,130 330 Z" onclick="revisar('piernaDerecha')" />
+          <!-- Marca de parachoques pierna der -->
+          <rect class="injury" x="150" y="360" width="20" height="9" rx="5" />
+
+          <!-- Pelvis/cadera -->
+          <ellipse id="pelvis" class="body-part" cx="130" cy="315" rx="45" ry="18" onclick="revisar('pelvis')" />
+          <!-- Lesión pélvica -->
+          <ellipse class="injury-blue" cx="158" cy="312" rx="12" ry="7" />
+        </svg>
+      </div>
+
+      <div class="legend">
+        <span>Zona por revisar</span>
+        <span class="danger">Lesión principal</span>
+        <span class="secondary">Lesión secundaria</span>
+        <span class="done">Zona revisada</span>
+      </div>
+    </section>
+
+    <!-- COLUMNA DERECHA -->
+    <aside class="card">
+      <h2>🖥️ Pantalla de observación</h2>
+
+      <div class="visual-banner">
+        <strong>Caso de trauma vehicular</strong>
+        <p>Los hallazgos en miembros inferiores y tórax son clave en atropellos. Identifica las lesiones características: marca de parachoques, fractura diafisaria, equimosis de tope y lesiones de arrastre.</p>
+      </div>
+
+      <div class="screen" id="pantalla">
+        <p><strong>Instrucción:</strong> comienza la inspección haciendo clic sobre el cuerpo. Usa los instrumentos, registra todos los hallazgos y luego emite una conclusión médico-legal.</p>
+      </div>
+
+      <h3>Registro de hallazgos</h3>
+      <div class="log" id="log">
+        <div class="log-item">Aún no se registraron hallazgos.</div>
+      </div>
+
+      <h3>Conclusión médico-legal</h3>
+      <div id="diagBtns" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+        <button onclick="diagnosticar('atropello')">Muerte por politraumatismo en atropello</button>
+        <button onclick="diagnosticar('ahogamiento')">Asfixia por sumersión</button>
+        <button onclick="diagnosticar('infarto')">Infarto agudo de miocardio</button>
+        <button onclick="diagnosticar('homicidio')">Homicidio por arma blanca</button>
+        <button onclick="diagnosticar('intoxicacion')">Intoxicación exógena aguda</button>
+      </div>
+
+      <div class="result-box hidden" id="resultadoFinal"></div>
+
+      <h3>Informe automático</h3>
+      <button onclick="generarInforme()" class="warning">📄 Generar informe resumido</button>
+      <button onclick="reiniciar()" class="danger-btn" style="margin-top:8px;">🔄 Reiniciar caso</button>
+      <div class="result-box hidden" id="informe"></div>
+    </aside>
+
+  </div>
+
+  <p class="footer-note">
+    Demo educativa académica. No contiene imágenes reales. No reemplaza protocolos profesionales de medicina legal o patología forense.
+  </p>
+</div>
+
+<script>
+  const revisiones = new Set();
+  const instrumentos = new Set();
+  const logItems = [];
+  let score = 0;
+  let errors = 0;
+  let ambientOn = false;
+  let audioCtx, ambientOscillator, ambientGain;
+  let diagFinished = false;
+
+  const datosRevision = {
+    cabeza: {
+      label: 'Cabeza',
+      texto: `<strong>Cabeza:</strong> se observa abrasión fronto-parietal con equimosis periocular izquierda. Hallazgos compatibles con impacto contra el pavimento tras caída secundaria al choque. No se evidencian heridas penetrantes.`,
+      puntos: 10,
+      id: 'head'
+    },
+    cuello: {
+      label: 'Cuello',
+      texto: `<strong>Cuello:</strong> no se observan surcos ni compresiones. Leve rigidez palpable. Sin lesiones externas compatibles con mecanismo de asfixia. Hallazgo inespecífico.`,
+      puntos: 6,
+      id: 'neck'
+    },
+    torax: {
+      label: 'Tórax',
+      texto: `<strong>Tórax:</strong> <em>hallazgo relevante.</em> Equimosis extensa en hemitórax derecho con crepitación costal palpable (fracturas de costillas 4ª–6ª). Patrón compatible con compresión torácica en fase de proyección o aplastamiento por rueda. Posible hemotórax asociado.`,
+      puntos: 20,
+      id: 'torso'
+    },
+    brazoIzquierdo: {
+      label: 'Brazo izquierdo',
+      texto: `<strong>Brazo izquierdo:</strong> escoriaciones lineales en cara lateral del antebrazo. Patrón de arrastre sobre asfalto. Sin fracturas evidentes. Compatibles con la posición de caída tras el impacto primario.`,
+      puntos: 8,
+      id: 'leftArm'
+    },
+    brazoDerecho: {
+      label: 'Brazo derecho',
+      texto: `<strong>Brazo derecho:</strong> sin lesiones externas de relevancia. Pequeñas petequias en dorso de la mano. No constituye hallazgo diagnóstico diferencial.`,
+      puntos: 6,
+      id: 'rightArm'
+    },
+    piernaIzquierda: {
+      label: 'Pierna izquierda',
+      texto: `<strong>Pierna izquierda:</strong> <em>hallazgo crítico.</em> Deformidad angulada en tercio medio de tibia con herida contusa suprayacente. Fractura diafisaria tibial por marca de parachoques (bumper fracture). Altura de la lesión orientada a vehículo de tipo sedán. Escoriaciones en cara anterior de la pierna.`,
+      puntos: 20,
+      id: 'leftLeg'
+    },
+    piernaDerecha: {
+      label: 'Pierna derecha',
+      texto: `<strong>Pierna derecha:</strong> equimosis rectangular de 18×7 cm en cara lateral del muslo con bordes definidos. <em>Hallazgo importante:</em> patrón muy sugestivo de marca de parachoques o elemento saliente del vehículo. Se recomienda correlacionar con la altura del vehículo implicado.`,
+      puntos: 18,
+      id: 'rightLeg'
+    },
+    pelvis: {
+      label: 'Pelvis / cadera',
+      texto: `<strong>Pelvis y cadera:</strong> dolor a la compresión lateral (signo indirecto evaluado en escena). Equimosis en cresta ilíaca derecha. Compatible con fractura pélvica inestable por mecanismo de compresión lateral, frecuente en atropellos con impacto lateral. Posible causa de hemorragia interna.`,
+      puntos: 16,
+      id: 'pelvis'
+    }
+  };
+
+  const datosInstrumento = {
+    camara: {
+      label: 'Cámara fotográfica',
+      texto: `<strong>Cámara fotográfica:</strong> imprescindible para documentar la distribución espacial de las lesiones, la posición final de la víctima, y las marcas de frenado en relación con el cuerpo. Base del informe gráfico médico-legal.`,
+      puntos: 10
+    },
+    cinta: {
+      label: 'Cinta métrica',
+      texto: `<strong>Cinta métrica:</strong> permite medir la altura de las lesiones sobre el suelo, lo cual permite inferir el tipo de vehículo involucrado (sedán, SUV, camión). Herramienta clave en reconstrucción de accidente.`,
+      puntos: 12
+    },
+    guantes: {
+      label: 'Guantes y EPP',
+      texto: `<strong>Guantes y EPP:</strong> obligatorios antes de cualquier manipulación. Previenen contaminación cruzada de muestras biológicas y protegen al examinador.`,
+      puntos: 8
+    },
+    hisopo: {
+      label: 'Hisopo para muestras',
+      texto: `<strong>Hisopo para muestras:</strong> permite recolectar pintura vehicular, lubricante o material extraño incrustado en las heridas. Evidencia traza fundamental para identificar el vehículo.`,
+      puntos: 12
+    },
+    bolsa: {
+      label: 'Bolsa de evidencia',
+      texto: `<strong>Bolsa de evidencia:</strong> para preservar fragmentos de vidrio, plástico o pintura encontrados en el cuerpo o la ropa, rotulados con cadena de custodia.`,
+      puntos: 8
+    },
+    bisturi: {
+      label: 'Bisturí forense',
+      texto: `<strong>Bisturí forense:</strong> para inspección interna y exploración de cavidades. Confirmación de hemotórax, hemoperitoneo y fracturas pélvicas con sangrado retroperitoneal, hallazgos frecuentes en atropello grave.`,
+      puntos: 8
+    }
+  };
+
+  /* ── Audio ── */
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  function playTone(freq, duration, type = 'sine', volume = 0.05) {
+    ensureAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq; gain.gain.value = volume;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+    osc.stop(audioCtx.currentTime + duration);
+  }
+  function playClickSound() {
+    playTone(500, 0.08, 'triangle', 0.045);
+    setTimeout(() => playTone(750, 0.06, 'triangle', 0.035), 65);
+  }
+  function playCorrectSound() {
+    playTone(500, 0.1, 'sine', 0.055);
+    setTimeout(() => playTone(680, 0.12, 'sine', 0.055), 100);
+    setTimeout(() => playTone(900, 0.14, 'sine', 0.055), 220);
+  }
+  function playErrorSound() {
+    playTone(220, 0.14, 'sawtooth', 0.05);
+    setTimeout(() => playTone(160, 0.18, 'sawtooth', 0.04), 120);
+    setTimeout(() => playTone(130, 0.2, 'sawtooth', 0.035), 280);
+  }
+  function toggleAmbient() {
+    ensureAudio();
+    const btn = document.getElementById('ambientBtn');
+    if (!ambientOn) {
+      ambientOscillator = audioCtx.createOscillator();
+      ambientGain = audioCtx.createGain();
+      ambientOscillator.type = 'sine';
+      ambientOscillator.frequency.value = 55;
+      ambientGain.gain.value = 0.016;
+      ambientOscillator.connect(ambientGain);
+      ambientGain.connect(audioCtx.destination);
+      ambientOscillator.start();
+      ambientOn = true;
+      btn.textContent = '🔇 Desactivar ambiente';
+    } else {
+      ambientGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
+      ambientOscillator.stop(audioCtx.currentTime + 0.3);
+      ambientOn = false;
+      btn.textContent = '🔊 Activar ambiente';
+    }
+  }
+
+  /* ── Lógica ── */
+  function addScore(pts) {
+    score = Math.max(0, score + pts);
+    document.getElementById('score').textContent = score;
+  }
+  function addError() {
+    errors++;
+    document.getElementById('errorCount').textContent = errors;
+    addScore(-10);
+  }
+  function addLog(texto, tipo = '') {
+    logItems.unshift(`<span class="log-item ${tipo}">${texto}</span>`);
+    document.getElementById('log').innerHTML = logItems.join('');
+  }
+
+  function revisar(zona) {
+    const item = datosRevision[zona];
+    document.getElementById('pantalla').innerHTML = `<p>${item.texto}</p>`;
+    playClickSound();
+    if (!revisiones.has(zona)) {
+      revisiones.add(zona);
+      addScore(item.puntos);
+      addLog(`✅ Revisión: <strong>${item.label}</strong>. Hallazgo registrado. +${item.puntos} pts.`, 'correct');
+      document.getElementById(item.id).classList.add('checked');
+    } else {
+      addLog(`🔁 Revisión repetida: ${item.label}. Sin puntaje adicional.`);
+    }
+    actualizarProgreso();
+  }
+
+  function instrumento(nombre) {
+    const item = datosInstrumento[nombre];
+    document.getElementById('pantalla').innerHTML = `<p>${item.texto}</p>`;
+    playClickSound();
+    if (!instrumentos.has(nombre)) {
+      instrumentos.add(nombre);
+      addScore(item.puntos);
+      addLog(`🔧 Instrumento: <strong>${item.label}</strong>. +${item.puntos} pts.`, 'correct');
+    } else {
+      addLog(`🔁 Instrumento repetido: ${item.label}. Sin puntaje adicional.`);
+    }
+    actualizarProgreso();
+  }
+
+  function actualizarProgreso() {
+    const totalAcciones = revisiones.size + instrumentos.size;
+    const porcentaje = Math.min((totalAcciones / 13) * 100, 100);
+    document.getElementById('progress').style.width = porcentaje + '%';
+    document.getElementById('reviewCount').textContent = `${revisiones.size}/7`;
+
+    const tieneClaves = revisiones.has('piernaIzquierda') || revisiones.has('piernaDerecha');
+    const tieneTorax = revisiones.has('torax');
+    if (tieneClaves && tieneTorax) {
+      document.getElementById('progressText').textContent = 'Hallazgos críticos identificados. Puedes emitir tu conclusión médico-legal.';
+    } else if (tieneClaves || tieneTorax) {
+      document.getElementById('progressText').textContent = 'Continúa la inspección. Aún quedan zonas clave por revisar.';
+    } else {
+      document.getElementById('progressText').textContent = 'Inicia la inspección corporal para identificar los hallazgos del caso.';
+    }
+  }
+
+  function diagnosticar(opcion) {
+    const caja = document.getElementById('resultadoFinal');
+    caja.classList.remove('hidden');
+
+    if (opcion === 'atropello') {
+      diagFinished = true;
+      playCorrectSound();
+      caja.className = 'result-box correct-box';
+      caja.innerHTML = `
+        <strong>✅ Conclusión correcta</strong><br><br>
+        Los hallazgos son altamente compatibles con <em>muerte por politraumatismo en contexto de atropello vehicular</em>. Se identifican las lesiones características:<br><br>
+        • <strong>Bumper fracture</strong> (fractura diafisaria tibial por parachoques).<br>
+        • <strong>Equimosis patterned</strong> en muslo derecho sugestiva de elemento vehicular.<br>
+        • <strong>Fracturas costales</strong> con posible hemotórax por fase de proyección/aplastamiento.<br>
+        • <strong>Fractura pélvica</strong> por compresión lateral con riesgo de hemorragia retroperitoneal.<br>
+        • <strong>Lesiones de arrastre</strong> en brazo izquierdo y cabeza por contacto con pavimento.<br><br>
+        Se recomienda correlacionar la altura de las lesiones en miembros inferiores con la tipología del vehículo sospechoso.
+      `;
+      addLog('🏁 Conclusión correcta seleccionada: politraumatismo por atropello.', 'correct');
+      document.querySelectorAll('#diagBtns button').forEach(b => b.disabled = true);
+    } else {
+      playErrorSound();
+      addError();
+      caja.className = 'result-box wrong-box';
+      const mensajes = {
+        ahogamiento: 'La asfixia por sumersión requeriría signos de espuma en vías aéreas, cianosis generalizada e hidrocución. No concuerda con el patrón de lesiones traumáticas externas presente.',
+        infarto: 'Un infarto de miocardio produciría muerte súbita sin las lesiones externas extensas ni el patrón de fracturas en zonas expuestas al impacto vehicular.',
+        homicidio: 'No se observan heridas incisas, punzantes o patrón de defensa típico de ataque con arma blanca. Las lesiones son contusas y compatibles con mecanismo vehicular.',
+        intoxicacion: 'La intoxicación exógena no explica las fracturas óseas, las equimosis patterned ni las lesiones de arrastre. Se requieren muestras toxicológicas como complemento, no como causa principal.'
+      };
+      caja.innerHTML = `
+        <strong>❌ Respuesta incorrecta — Penalización: −10 puntos</strong><br><br>
+        ${mensajes[opcion]}<br><br>
+        <em>Revisa nuevamente los hallazgos en miembros inferiores y tórax antes de emitir otra conclusión.</em>
+      `;
+      addLog(`❌ Conclusión incorrecta: ${opcion}. −10 puntos aplicados.`, 'error');
+    }
+  }
+
+  function generarInforme() {
+    const informe = document.getElementById('informe');
+    informe.classList.remove('hidden');
+    playClickSound();
+
+    const nivel = score >= 120 ? 'experto' : score >= 80 ? 'avanzado' : score >= 50 ? 'intermedio' : 'básico';
+    const hallazosClave = [
+      revisiones.has('piernaIzquierda') ? '✔ Fractura diafisaria tibial (bumper fracture)' : '✘ Fractura tibial no explorada',
+      revisiones.has('piernaDerecha') ? '✔ Marca de parachoques en muslo derecho' : '✘ Lesión de muslo no explorada',
+      revisiones.has('torax') ? '✔ Fracturas costales con posible hemotórax' : '✘ Tórax no explorado',
+      revisiones.has('pelvis') ? '✔ Fractura pélvica por compresión lateral' : '✘ Pelvis no explorada',
+      revisiones.has('cabeza') ? '✔ Abrasión craneofacial por contacto con pavimento' : '✘ Cabeza no explorada'
+    ].join('<br>');
+
+    informe.className = 'result-box';
+    informe.innerHTML = `
+      <strong>📄 Informe resumido del caso 07</strong><br><br>
+      <strong>Víctima:</strong> femenina, 32 años, hallada en vía pública con antecedente de impacto vehicular.<br><br>
+      <strong>Hallazgos documentados:</strong><br>${hallazosClave}<br><br>
+      <strong>Mecanismo probable:</strong> atropello por vehículo a velocidad moderada. Patrón trifásico: impacto primario en miembros inferiores → proyección → contacto con pavimento.<br><br>
+      <strong>Conclusión orientativa:</strong> muerte por politraumatismo secundario a atropello vehicular. Pendiente confirmación con inspección interna, toxicología y correlación con vehículo sospechoso.<br><br>
+      <strong>Puntaje final:</strong> ${score} puntos | <strong>Errores:</strong> ${errors} | <strong>Nivel:</strong> ${nivel}.
+    `;
+    addLog('📄 Informe automático generado.');
+  }
+
+  function reiniciar() {
+    revisiones.clear();
+    instrumentos.clear();
+    logItems.length = 0;
+    score = 0; errors = 0; diagFinished = false;
+
+    document.getElementById('score').textContent = '0';
+    document.getElementById('errorCount').textContent = '0';
+    document.getElementById('reviewCount').textContent = '0/7';
+    document.getElementById('progress').style.width = '0%';
+    document.getElementById('progressText').textContent = 'Inicia la inspección corporal para identificar los hallazgos del caso.';
+    document.getElementById('pantalla').innerHTML = '<p><strong>Instrucción:</strong> comienza la inspección haciendo clic sobre el cuerpo. Usa los instrumentos, registra todos los hallazgos y luego emite una conclusión médico-legal.</p>';
+    document.getElementById('log').innerHTML = '<div class="log-item">Aún no se registraron hallazgos.</div>';
+    document.getElementById('resultadoFinal').classList.add('hidden');
+    document.getElementById('resultadoFinal').innerHTML = '';
+    document.getElementById('resultadoFinal').className = 'result-box hidden';
+    document.getElementById('informe').classList.add('hidden');
+    document.getElementById('informe').innerHTML = '';
+    document.querySelectorAll('#diagBtns button').forEach(b => b.disabled = false);
+    document.querySelectorAll('.body-part').forEach(p => p.classList.remove('checked'));
+    playClickSound();
+  }
+</script>
+</body>
+</html>
